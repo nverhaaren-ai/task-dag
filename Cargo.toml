@@ -1,0 +1,18 @@
+[package]
+name = "task-dag"
+version = "0.1.0"
+edition = "2024"
+description = "Track tasks with interleaving dependencies in a markdown-canonical DAG"
+license = "MIT"
+
+[lib]
+name = "task_dag"
+path = "src/lib.rs"
+
+[[bin]]
+name = "task-dag"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+thiserror = "2"
