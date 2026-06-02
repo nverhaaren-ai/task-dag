@@ -65,12 +65,14 @@ pub fn set_graph(doc: &Document, block: &str) -> String {
             let region = format!("{GRAPH_OPEN}\n{block}\n{GRAPH_CLOSE}");
             match first_h1_end(&doc.source) {
                 Some(pos) => {
+                    // Normalize spacing to exactly one blank line on each side.
+                    let rest = doc.source[pos..].trim_start_matches('\n');
                     let mut s = String::new();
                     s.push_str(&doc.source[..pos]);
                     s.push_str("\n\n");
                     s.push_str(&region);
-                    s.push('\n');
-                    s.push_str(&doc.source[pos..]);
+                    s.push_str("\n\n");
+                    s.push_str(rest);
                     s
                 }
                 None => {

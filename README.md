@@ -23,7 +23,7 @@ and leaves everything else byte-for-byte untouched:
    | P1.2 | Write the parser | P1.1 | `[~]` |
 
    - **ID** is unique across the whole file (so dependencies can cross sections).
-   - **Depends on** is a comma-separated list of ids, or `—` for none.
+   - **Depends on** is a comma- or whitespace-separated list of ids, or `—` for none.
    - **Status** is `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` blocked.
    - Multiple task tables are allowed; ids pool into one graph. Tables with any
      other header are ignored.

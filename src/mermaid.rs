@@ -3,29 +3,30 @@
 //! The output is a fenced ```` ```mermaid ... ``` ```` block. GitHub renders it
 //! inline, so embedding it in the markdown file gives a visualization for free.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::model::{Status, Task};
 
 /// Produce the fenced mermaid block for `tasks`.
 pub fn generate(tasks: &[Task]) -> String {
+    let ids = node_ids(tasks);
     let mut out = String::from("```mermaid\ngraph LR\n");
 
+    let mut emitted: HashSet<&str> = HashSet::new();
     for t in tasks {
-        let node = sanitize(t.id.as_str());
+        // A duplicate original id is a validation error; emit its node once.
+        if !emitted.insert(t.id.as_str()) {
+            continue;
+        }
+        let node = &ids[t.id.as_str()];
         let label = escape_label(&format!("{} {}", t.id, truncate(&t.label, 48)));
         out.push_str(&format!("  {node}[\"{label}\"]:::{}\n", class_of(t.status)));
     }
 
-    let known: HashSet<&str> = tasks.iter().map(|t| t.id.as_str()).collect();
     for t in tasks {
         for d in &t.deps {
-            if known.contains(d.as_str()) {
-                out.push_str(&format!(
-                    "  {} --> {}\n",
-                    sanitize(d.as_str()),
-                    sanitize(t.id.as_str())
-                ));
+            if let (Some(from), Some(to)) = (ids.get(d.as_str()), ids.get(t.id.as_str())) {
+                out.push_str(&format!("  {from} --> {to}\n"));
             }
         }
     }
@@ -47,8 +48,36 @@ fn class_of(s: Status) -> &'static str {
     }
 }
 
+/// Build an injective map from each distinct task id to a unique Mermaid node
+/// id. Sanitizing alone is not injective (`P1.1` and `P1-1` both → `P1_1`), so
+/// collisions are disambiguated with a numeric suffix. The same map is used for
+/// both node declarations and edges, keeping them consistent.
+fn node_ids(tasks: &[Task]) -> HashMap<&str, String> {
+    let mut map: HashMap<&str, String> = HashMap::new();
+    let mut used: HashSet<String> = HashSet::new();
+    for t in tasks {
+        let id = t.id.as_str();
+        if map.contains_key(id) {
+            continue;
+        }
+        let base = {
+            let s = sanitize(id);
+            if s.is_empty() { "n".to_string() } else { s }
+        };
+        let mut candidate = base.clone();
+        let mut k = 2;
+        while used.contains(&candidate) {
+            candidate = format!("{base}_{k}");
+            k += 1;
+        }
+        used.insert(candidate.clone());
+        map.insert(id, candidate);
+    }
+    map
+}
+
 /// Mermaid node ids must be simple identifiers, so map anything non-alphanumeric
-/// (e.g. the `.` in `P1.1`) to `_`.
+/// (e.g. the `.` in `P1.1`) to `_`. Not injective on its own — see [`node_ids`].
 fn sanitize(id: &str) -> String {
     id.chars()
         .map(|c| if c.is_alphanumeric() { c } else { '_' })
@@ -97,5 +126,20 @@ mod tests {
         assert!(g.contains("P1_1 --> P1_2"));
         assert!(g.contains("classDef done"));
         assert!(g.ends_with("```"));
+    }
+
+    #[test]
+    fn distinct_ids_that_sanitize_alike_get_distinct_nodes() {
+        // `x.1` and `x-1` both sanitize to `x_1`; they must not collide.
+        let tasks = vec![
+            task("x.1", Status::Pending, &[]),
+            task("x-1", Status::Pending, &["x.1"]),
+        ];
+        let g = generate(&tasks);
+        assert!(g.contains("x_1[\""), "first node present");
+        assert!(g.contains("x_1_2[\""), "second node disambiguated");
+        // Edge goes between the two distinct nodes, not a self-loop.
+        assert!(g.contains("x_1 --> x_1_2"));
+        assert!(!g.contains("x_1 --> x_1\n"));
     }
 }

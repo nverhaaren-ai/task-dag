@@ -127,44 +127,60 @@ impl<'a> Dag<'a> {
     }
 
     /// Returns one cycle as a list of ids if the dependency graph has one.
+    ///
+    /// Iterative DFS (explicit stack) so it cannot overflow the call stack on a
+    /// long dependency chain. Each stack frame is `(node, next_dep_index)`.
     fn find_cycle(&self) -> Option<Vec<String>> {
         let n = self.tasks.len();
         let mut color = vec![WHITE; n];
-        let mut path = Vec::new();
         for start in 0..n {
-            if color[start] == WHITE
-                && let Some(c) = self.dfs(start, &mut color, &mut path)
-            {
-                return Some(c.iter().map(|&i| self.tasks[i].id.to_string()).collect());
+            if color[start] != WHITE {
+                continue;
             }
-        }
-        None
-    }
+            let mut stack: Vec<(usize, usize)> = vec![(start, 0)];
+            let mut path: Vec<usize> = vec![start];
+            color[start] = GRAY;
+            while let Some(&(u, k)) = stack.last() {
+                // Advance to the next dependency of `u` that names a known task.
+                let deps = &self.tasks[u].deps;
+                let mut next = None;
+                let mut ki = k;
+                while ki < deps.len() {
+                    let edge = self.index.get(deps[ki].as_str()).copied();
+                    ki += 1;
+                    if let Some(v) = edge {
+                        next = Some(v);
+                        break;
+                    }
+                }
+                stack.last_mut().unwrap().1 = ki;
 
-    fn dfs(&self, u: usize, color: &mut [u8], path: &mut Vec<usize>) -> Option<Vec<usize>> {
-        color[u] = GRAY;
-        path.push(u);
-        for d in &self.tasks[u].deps {
-            if let Some(&v) = self.index.get(d.as_str()) {
-                match color[v] {
-                    GRAY => {
-                        // Back edge: extract the cycle from the current path.
-                        let pos = path.iter().position(|&x| x == v).unwrap();
-                        let mut cyc = path[pos..].to_vec();
-                        cyc.push(v);
-                        return Some(cyc);
-                    }
-                    WHITE => {
-                        if let Some(c) = self.dfs(v, color, path) {
-                            return Some(c);
+                match next {
+                    Some(v) => match color[v] {
+                        GRAY => {
+                            // Back edge: extract the cycle from the current path.
+                            let pos = path.iter().position(|&x| x == v).unwrap();
+                            let mut cyc = path[pos..].to_vec();
+                            cyc.push(v);
+                            return Some(
+                                cyc.iter().map(|&i| self.tasks[i].id.to_string()).collect(),
+                            );
                         }
+                        WHITE => {
+                            color[v] = GRAY;
+                            path.push(v);
+                            stack.push((v, 0));
+                        }
+                        _ => {}
+                    },
+                    None => {
+                        color[u] = BLACK;
+                        path.pop();
+                        stack.pop();
                     }
-                    _ => {}
                 }
             }
         }
-        path.pop();
-        color[u] = BLACK;
         None
     }
 }
@@ -232,5 +248,29 @@ mod tests {
         let pos = |id: &str| order.iter().position(|x| *x == id).unwrap();
         assert!(pos("a") < pos("b"));
         assert!(pos("b") < pos("c"));
+    }
+
+    #[test]
+    fn deep_chain_does_not_overflow() {
+        // A long linear chain would overflow a recursive cycle check; the
+        // iterative one must handle it (and report no cycle).
+        let n = 100_000;
+        let tasks: Vec<Task> = (0..n)
+            .map(|i| Task {
+                id: TaskId(format!("t{i}")),
+                label: String::new(),
+                deps: if i == 0 {
+                    vec![]
+                } else {
+                    vec![TaskId(format!("t{}", i - 1))]
+                },
+                status: Status::Pending,
+                line: 0,
+                status_span: 0..0,
+            })
+            .collect();
+        let dag = Dag::new(&tasks);
+        assert!(dag.validate().is_empty());
+        assert!(dag.topo_order().is_ok());
     }
 }

@@ -91,6 +91,13 @@ fn run(cli: &Cli) -> Result<ExitCode, AnyError> {
             Ok(ExitCode::SUCCESS)
         }
         Command::Complete { id, message } => {
+            let task = doc
+                .task(id)
+                .ok_or_else(|| format!("unknown task id `{id}`"))?;
+            if task.status == Status::Done {
+                println!("{id} is already done");
+                return Ok(ExitCode::SUCCESS);
+            }
             // Two surgical edits: flip status, then append a log line. Status
             // edits are length-preserving, so we re-parse the intermediate text
             // to get a valid log offset before appending.
@@ -236,4 +243,17 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
     let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
     (if m <= 2 { y + 1 } else { y }, m, d)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::civil_from_days;
+
+    #[test]
+    fn civil_from_days_known_dates() {
+        assert_eq!(civil_from_days(0), (1970, 1, 1)); // epoch
+        assert_eq!(civil_from_days(19_723), (2024, 1, 1));
+        assert_eq!(civil_from_days(19_782), (2024, 2, 29)); // leap day
+        assert_eq!(civil_from_days(20_454), (2026, 1, 1));
+    }
 }
