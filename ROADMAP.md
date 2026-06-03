@@ -119,6 +119,14 @@ graph LR
 | P2.4 | `task-dag complete <id>` — mark a task done, prompt for a closing note | P2.1 | `[x]` |
 | P2.5 | `task-dag log <id> <message>` — append a timestamped progress note | P2.1 | `[x]` |
 | P2.6 | `task-dag add` / `task-dag link` — add tasks and dependency edges interactively | P2.1 | `[ ]` |
+| P2.7 | `task-dag details <id>` - show details for a task (including a separate longer description block) | | `[ ]` |
+
+### P2.7 | Details Command
+Would show all the details for a particular id - dependencies, count of transitive unresolved dependencies, children, count of descendants, along with current status, task, short name,
+and, if a details section like this is around, its contents.
+
+This is still part of P2.7 details. Where does short name come from? Maybe the table, or it could be in the heading (e.g. Details Command). If it could be in both (which makes sense
+since you might want a short name without a description), I guess they must be required to match to avoid confusion.
 
 ---
 
