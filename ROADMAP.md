@@ -14,6 +14,7 @@ graph LR
   P2_4["P2.4 `task-dag complete <id>` — mark a task done, pr…"]:::done
   P2_5["P2.5 `task-dag log <id> <message>` — append a timest…"]:::done
   P2_6["P2.6 `task-dag add` / `task-dag link` — add tasks an…"]:::pending
+  P2_7["P2.7 `task-dag details <id>` - show details for a ta…"]:::pending
   P3_1["P3.1 Mermaid diagram generator from DAG data model"]:::done
   P3_2["P3.2 Node styling by status (colors / shapes for don…"]:::done
   P3_3["P3.3 Auto-embed generated diagrams into ROADMAP.md s…"]:::inprogress
